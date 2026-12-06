@@ -7,3 +7,5 @@ joblib>=1.1
 pyarrow>=6.0
 matplotlib>=3.4
 seaborn>=0.11
+# optional, for notebooks/compare_v1_v2.ipynb
+ipykernel>=6.0

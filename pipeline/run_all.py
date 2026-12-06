@@ -26,6 +26,7 @@ STAGES = [
     ("Etapa 5 — Validación",   "validate"),
     ("Etapa 6 — Post-proceso", "postprocess"),
     ("Etapa 7 — Clasificador explosión/emisión", "event_type"),
+    ("Etapa 8 — Análisis para revisores", "reviewer_analyses"),
 ]
 
 def main():

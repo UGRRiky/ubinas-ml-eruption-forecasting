@@ -114,6 +114,7 @@ def run_loso(feat):
     print(f"     separación temporal la aporta la validación 2019.]")
     results = {}
     score_frames = []  # scores por estación para curvas ROC
+    oof_frames = []    # v2: predicciones out-of-fold con tiempo (binario + multiclase)
     for test_st in stations:
         test_df = feat[(feat["station"] == test_st) & feat["valid"]].copy()
         train_df = feat[(feat["station"] != test_st) & feat["valid"]].copy()
@@ -132,6 +133,17 @@ def run_loso(feat):
         rf.fit(Xtr[sel], ytr)
         p = rf.predict_proba(Xte[sel])[:, 1]
         auc = roc_auc_score(yte, p) if yte.nunique() > 1 else float("nan")
+        # v2 (revisión): multiclase out-of-fold con las mismas features del fold
+        rf4 = RandomForestClassifier(n_estimators=C.N_TREES, min_samples_leaf=C.MIN_LEAF,
+                                     n_jobs=-1, random_state=0, class_weight="balanced")
+        rf4.fit(Xtr[sel], train_df["state_4c"])
+        P4 = rf4.predict_proba(Xte[sel])
+        oof = pd.DataFrame({"Time": test_df["Time"].values, "station": test_st,
+                            "p_alert": p, "label_bin_op": yte.values,
+                            "state_4c": test_df["state_4c"].values})
+        for i, cls in enumerate(rf4.classes_):
+            oof[f"p_c{int(cls)}"] = P4[:, i]
+        oof_frames.append(oof)
         results[test_st] = {"auc": float(auc), "n_selected": len(sel),
                             "n_train": int(len(train_df)), "n_test": int(len(test_df)),
                             "pos_train": int(ytr.sum()), "pos_test": int(yte.sum())}
@@ -148,6 +160,9 @@ def run_loso(feat):
     print(f"    (robustez espacial / test de estrés out-of-distribution;")
     print(f"     la métrica principal del paper es el AUC de validación 2019)")
     loso_scores = pd.concat(score_frames, ignore_index=True)
+    oof_all = pd.concat(oof_frames, ignore_index=True)
+    oof_all.to_parquet(C.INTERMEDIATE / "loso_oof_2023.parquet", index=False)
+    print(f"    v2: guardado loso_oof_2023.parquet ({len(oof_all):,} filas)")
     return results, loso_scores
 
 
@@ -173,19 +188,25 @@ def export_figure4_data(Xall, y_bin, y_4c, sel_final, loso_scores=None,
               f"forma idéntica, ~{subsample_curve}x más rápido)")
 
     # ── (a) Curva OOB acumulada (binario y multiclase) ──
-    print("    Exportando curva OOB acumulada...")
+    # v2 (revisión): se calcula sobre EXACTAMENTE el mismo conjunto de
+    # entrenamiento del modelo final (sin submuestreo adicional) y con
+    # warm_start, de modo que el punto de 400 árboles coincide con el OOB
+    # reportado en el texto.
+    print("    Exportando curva OOB acumulada (conjunto final completo)...")
     tree_grid = list(range(50, C.N_TREES + 1, 50))
     oob_rows = []
-    for label, y in [("binary", yb), ("multiclass", y4)]:
+    for label, y in [("binary", y_bin), ("multiclass", y_4c)]:
+        rf = RandomForestClassifier(n_estimators=tree_grid[0], oob_score=True,
+                                    min_samples_leaf=C.MIN_LEAF, n_jobs=-1,
+                                    random_state=0, class_weight="balanced",
+                                    bootstrap=True, warm_start=True)
         for nt in tree_grid:
-            rf = RandomForestClassifier(n_estimators=nt, oob_score=True,
-                                        min_samples_leaf=C.MIN_LEAF, n_jobs=-1,
-                                        random_state=0, class_weight="balanced",
-                                        bootstrap=True)
-            rf.fit(Xc[sel_final], y)
+            rf.set_params(n_estimators=nt)
+            rf.fit(Xall[sel_final], y)
             oob_rows.append({"model": label, "n_trees": nt,
                              "oob_error": 1 - rf.oob_score_,
                              "oob_accuracy": rf.oob_score_})
+            print(f"      {label:10s} {nt:4d} árboles: OOB={100*rf.oob_score_:.2f}%")
     with open(C.INTERMEDIATE / "oob_curves.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["model", "n_trees", "oob_error", "oob_accuracy"])
         w.writeheader(); w.writerows(oob_rows)
@@ -195,12 +216,12 @@ def export_figure4_data(Xall, y_bin, y_4c, sel_final, loso_scores=None,
     leaf_grid = [1, 2, 5, 10, 20, 50]
     leaf_rows = []
     for leaf in leaf_grid:
-        for label, y in [("binary", yb), ("multiclass", y4)]:
-            rf = RandomForestClassifier(n_estimators=C.N_TREES_FS,
+        for label, y in [("binary", y_bin), ("multiclass", y_4c)]:
+            rf = RandomForestClassifier(n_estimators=C.N_TREES,
                                          min_samples_leaf=leaf, n_jobs=-1,
                                          random_state=0, oob_score=True,
                                          class_weight="balanced", bootstrap=True)
-            rf.fit(Xc[sel_final], y)
+            rf.fit(Xall[sel_final], y)
             leaf_rows.append({"model": label, "min_samples_leaf": leaf,
                               "oob_accuracy": rf.oob_score_})
     with open(C.INTERMEDIATE / "leafsize_sensitivity.csv", "w", newline="") as f:
@@ -261,7 +282,10 @@ def run():
 
     # ── Exportar datos para la Figura 4 ──
     print("\n  Exportando datos para la Figura 4...")
-    export_figure4_data(Xall, y_bin, y_4c, sel_final, loso_scores)
+    if getattr(C, "SKIP_FIG_EXPORT", False):
+        print("    (SKIP_FIG_EXPORT=True: se omiten curvas OOB/leaf-size)")
+    else:
+        export_figure4_data(Xall, y_bin, y_4c, sel_final, loso_scores)
 
     print("\nETAPA 4 completada.")
     return loso

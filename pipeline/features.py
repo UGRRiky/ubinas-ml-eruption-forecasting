@@ -64,8 +64,9 @@ def normalize_station(df_st, smooth_min=C.SMOOTH_MIN):
     df_st = df_st.sort_values("Time").reset_index(drop=True)
     for base in C.MODEL_FEATURES_BASE:
         z = causal_zscore(df_st[base])
-        # suavizado centrado de 60 min (declara mirada al futuro de ~30 min)
-        df_st[f"{base}_z"] = z.rolling(smooth_min, center=True, min_periods=10).mean()
+        # v2 (revisión): suavizado TRAILING de 60 min (estrictamente causal).
+        # La v1 usaba center=True (~30 min de mirada al futuro); corregido.
+        df_st[f"{base}_z"] = z.rolling(smooth_min, center=False, min_periods=10).mean()
     return df_st
 
 

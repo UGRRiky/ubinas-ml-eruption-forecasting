@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+pipeline/intermediate*/
+pipeline/figures_revision/
+pipeline/window_sensitivity_summary.csv
+data/*.csv
+!data/PLACE_DATA_HERE.txt

@@ -50,7 +50,7 @@ def _alert_onset_for_event(times, p_alert, valid, ev_start, th_op,
                                persist_min=C.PERSIST_MIN, density_frac=C.DENSITY_FRAC)
     intervals = S.declaration_intervals(times, declared)
     ev_t = pd.Timestamp(ev_start)
-    assoc = pd.Timedelta(hours=float(assoc_h))
+    assoc = pd.to_timedelta(float(assoc_h), unit="h")
     cands = [iv for iv in intervals if iv[1] >= ev_t - assoc and iv[0] <= ev_t]
     if not cands:
         return None
@@ -65,7 +65,7 @@ def _features_at_instant(feat_df, sel, t_instant):
     idx = ft["Time"].searchsorted(pd.Timestamp(t_instant))
     idx = min(max(idx, 0), len(ft) - 1)
     row = ft.iloc[idx]
-    x = row[sel].fillna(0).values.astype(float)
+    x = row[sel].to_numpy(dtype=float, na_value=0.0)
     return x
 
 
@@ -79,7 +79,18 @@ def run():
     if not rep_path.exists():
         raise EventTypeError("Falta postprocess_report.json (corre Etapa 6).")
     th_op = json.load(open(rep_path))["th_op"]
-    print(f"  th_op = {th_op:.4f}")
+    V2 = getattr(C, "EVENT_TYPE_V2", True)
+    if V2:
+        # v2 (revisión): umbral calibrado solo con 2023 (out-of-fold), el mismo
+        # que usa la Etapa 8, y P(Alert) out-of-fold suavizada en 2023.
+        import reviewer_analyses as RA
+        oof = pd.read_parquet(C.INTERMEDIATE / "loso_oof_2023.parquet")
+        oof["Time"] = pd.to_datetime(oof["Time"])
+        thr, oof = RA.thresholds_2023(oof)
+        th_op = thr["th_op_2023"]
+        print(f"  v2: th_op (calibrado en 2023, out-of-fold) = {th_op:.4f}")
+    else:
+        print(f"  v1: th_op (calibrado en 2019) = {th_op:.4f}")
 
     # ── modelo binario y features seleccionadas ──
     mb = joblib.load(C.INTERMEDIATE / "model_binary.joblib")
@@ -96,12 +107,17 @@ def run():
     # usa la estación de referencia UB4 (la de validación), o la primera que
     # haya declarado alerta antes del evento.
     X_train, y_train, used = [], [], 0
+    excluded = []
     stations = list(feat23["station"].unique())
     p_by_station = {}
     for st in stations:
         g = feat23[feat23["station"] == st].sort_values("Time")
-        p = rf_bin.predict_proba(g[sel].fillna(0))[:, 1]
         valid = g["valid"].values == 1
+        if V2:
+            o = oof[oof["station"] == st][["Time", "p_alert_sm"]]
+            p = g[["Time"]].merge(o, on="Time", how="left")["p_alert_sm"].values
+        else:
+            p = rf_bin.predict_proba(g[sel].fillna(0))[:, 1]
         p[~valid] = np.nan
         p_by_station[st] = (g["Time"].values, p, valid, g)
 
@@ -116,6 +132,8 @@ def run():
             if o is not None and (onset is None or o < onset):
                 onset, gref = o, g
         if onset is None:
+            excluded.append({"event": ev["label"], "type": ev["type"],
+                             "onset": str(ev_start)})
             continue  # evento no generó alerta -> no se usa (opción a)
         x = _features_at_instant(gref, sel, onset)
         X_train.append(x); y_train.append(is_exp); used += 1
@@ -189,6 +207,8 @@ def run():
                     "f1_explosion": round(f1, 3) if f1 is not None else None,
                     "confusion_matrix": cm.tolist() if cm is not None else None},
         "qualitative_2019": table19,
+        "excluded_2023": excluded,
+        "version": "v2 (OOF smoothed P(Alert), th_op 2023)" if V2 else "v1",
         "instant_definition": "features taken at the alert-declaration minute "
                               "(density 85% over 6 h with th_op); strictly prospective (Option A)",
     }

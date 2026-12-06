@@ -11,6 +11,13 @@ It reproduces the classification of volcanic states and the early-warning
 results reported in the paper, training exclusively on the 2023 eruptive crisis
 and validating, without retraining, on the independent 2019 crisis.
 
+> **Version 2.0.0 (revised manuscript).** The 60-min smoothing of the
+> normalized indicators is now strictly causal (it was centered in v1.0.0),
+> the decision thresholds no longer use any eruptive label (configurations A
+> and B, Section 5), and a Stage 8 adds the analyses requested in review.
+> See [CHANGELOG.md](CHANGELOG.md). The submitted version remains available
+> as release v1.0.0.
+
 ---
 
 ## 1. Repository structure
@@ -29,14 +36,18 @@ and validating, without retraining, on the independent 2019 crisis.
 │   ├── validate.py             Stage 5 — blind validation on 2019 (26-column output)
 │   ├── postprocess.py          Stage 6 — causal HMM, thresholds, unrest and event anticipation
 │   ├── event_type.py           Stage 7 — prospective explosion/emission classifier
+│   ├── reviewer_analyses.py    Stage 8 — thresholds A/B, 2023 out-of-fold metrics, Table 2, AUC by sub-problem
 │   ├── sustained.py            Shared alert-density definition (used across stages)
-│   ├── run_all.py              Runs the full pipeline (stages 0–7)
+│   ├── run_all.py              Runs the full pipeline (stages 0–8)
 │   ├── run_stages_0_1_2.py     Runs only loading + labeling (quick check)
+│   ├── run_window_sensitivity.py  Pipeline with 10-, 20- and 30-day z-score windows
+│   ├── make_revision_figures.py   Figures 3, 5, 6, 7 and supplementary figures (from pipeline outputs)
 │   └── diagnostics/            Optional diagnostic and threshold-sweep scripts
-├── figures/                    Scripts to reproduce the paper figures
-│   ├── plot_fig2_fig3_split.py     Figures 2–3 (parameters and normalization)
-│   ├── plot_fig4.py                Figure 5 (model performance)
-│   └── plot_fig5_fig6_split_v2.py  Figures 6–7 (unrest and eruptive alert)
+├── figures/
+│   ├── plot_fig2_split_rev.py  Figure 2 (raw and normalized entropy, 30-day window)
+│   └── legacy_v1/              v1.0.0 figure scripts (kept for reference; do not use for v2)
+├── notebooks/
+│   └── compare_v1_v2.ipynb     Side-by-side comparison of v1.0.0 and v2.0.0 outputs
 ├── catalogs/
 │   ├── ubinas_catalog_2019.csv     9 episodes (3 explosions, 6 emissions)
 │   └── ubinas_catalog_2023.csv     76 episodes (17 explosions, 59 emissions)
@@ -94,24 +105,36 @@ cd pipeline
 python run_all.py
 ```
 
-This runs the seven stages in order and writes all intermediate outputs
-(Parquet files, trained models, and the 2019 validation CSV) to
-`pipeline/intermediate/`. The console reports the key results of the paper:
+This runs the eight stages in order and writes all intermediate outputs
+(Parquet files, trained models, out-of-fold LOSO predictions and the 2019
+validation CSV) to `pipeline/intermediate/`, and the review analyses to
+`pipeline/intermediate/reviewer/`. The console reports the key results:
 
 - LOSO AUC per station and mean (Stage 4)
-- Blind 2019 operational AUC (Stage 5)
-- Operational threshold, unrest declaration, and per-event anticipation (Stage 6)
+- 2019 operational AUC (Stage 5)
+- Unrest declaration and per-event anticipation (Stage 6)
 - Explosion/emission cross-validated accuracy (Stage 7)
+- Thresholds A and B, Table 2 and the AUC by sub-problem (Stage 8,
+  `intermediate/reviewer/summary.txt`)
+
+Optional sensitivity test of the normalization window (about 45 min):
+
+```bash
+python run_window_sensitivity.py      # writes intermediate_W10/, _W20/, _W30/ and window_sensitivity_summary.csv
+```
 
 To regenerate the figures (after `run_all.py`):
 
 ```bash
-cd ../figures
-python plot_fig4.py                 # Figure 5
-python plot_fig5_fig6_split_v2.py   # Figures 6–7
-python plot_fig2_fig3_split.py      # Figures 2–3
+python make_revision_figures.py       # Figures 3, 5, 6, 7 and S (written to pipeline/figures_revision/)
+cd ../figures && python plot_fig2_split_rev.py   # Figure 2 (needs the 10-min parameter files; set UBINAS_BASE_PATH)
 ```
-(Adjust the data paths at the top of each figure script to your environment.)
+Episode photographs and external-event files used in Figures 3 and 7 are
+optional; place them in `data/` or point `UBINAS_EXTRA_DIR` to their folder.
+
+To compare v1.0.0 and v2.0.0 from their saved outputs, open
+`notebooks/compare_v1_v2.ipynb` (set `UBINAS_V1` and `UBINAS_V2` to the two
+pipeline folders).
 
 ---
 
@@ -127,15 +150,27 @@ python plot_fig2_fig3_split.py      # Figures 2–3
 | DENSITY_FRAC | 0.85 | Alert-density criterion |
 | ASSOC_WINDOW_H | 24 | Event–alert association window |
 
-The operational threshold (th_op = 0.62) is calibrated as the lowest value with
-no sustained false declarations during the 2019 quiescence (see Figure S3).
+Decision thresholds (no eruptive labels are used in either configuration):
+
+| Configuration | Calibration interval | th_op | th_unrest |
+|---|---|---|---|
+| A | 2023 quiescence (1 Jan–16 May 2023), out-of-fold LOSO probabilities, all stations | 0.39 | 0.936 |
+| B | UBI4 quiescence before the 2019 crisis (1 Jan–17 Jun 2019) | 0.61 | 0.894 |
+
+th_op is the lowest value with no sustained declaration in the quiescent
+interval; th_unrest is the 99.5th percentile of P(≥Unrest) over the same
+interval. Version 1.0.0 used th_op = 0.62 and th_unrest = 0.902, calibrated on
+the 2019 quiescence with the centered smoothing.
 
 ---
 
 ## 6. Reproducibility notes
 
 - All computations are strictly causal (only present and past information).
-- The Random Forest uses `random_state=0` for reproducibility.
+  In v1.0.0 the 60-min smoothing of the normalized indicators was centered
+  (about 30 min of look-ahead); this is fixed in v2.0.0.
+- The Random Forest uses `random_state=0` for reproducibility; the models in
+  v1.0.0 and v2.0.0 were saved with scikit-learn 1.6.1.
 - Stage 6 uses a causal Viterbi decoding for operational states; a retrospective
   decoding is computed only for descriptive comparison.
 

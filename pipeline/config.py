@@ -38,6 +38,10 @@ UB4_EXT_FILE = BASE_DATA / "Parametros_7params_UB4_BHZ_20180814_to_20191231_wd.c
 # Catálogo de eventos 2023 (76 episodios) — se carga desde CSV en vez de
 # hardcodearse. Columnas: inicio;fin;Duracion_horas;tipo_evento;altura_col;disp
 CATALOG_2023_FILE = BASE_DATA / "Ubinas_Periodos_Clasificados_2023_final__4.csv"
+# v2: si no está en data/, se usa el catálogo incluido en el repositorio
+_REPO_CATALOG_2023 = _PIPELINE_DIR.parent / "catalogs" / "ubinas_catalog_2023.csv"
+if not CATALOG_2023_FILE.exists() and _REPO_CATALOG_2023.exists():
+    CATALOG_2023_FILE = _REPO_CATALOG_2023
 CATALOG_2023_SEP = ";"
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -259,3 +263,7 @@ if __name__ == "__main__":
     print(f"    Episodios reales (excluye override): {_N_REAL}")
     print(f"  Estados: {STATE_NAMES}")
     print(f"  W rolling: {W_ROLLING_DAYS} días  |  Persistencia: {PERSIST_HOURS} h")
+
+# v2: clasificador explosión/emisión con P(Alert) out-of-fold y umbral 2023.
+# False reproduce la versión enviada (v1: P(Alert) en muestra, umbral 2019).
+EVENT_TYPE_V2 = True
