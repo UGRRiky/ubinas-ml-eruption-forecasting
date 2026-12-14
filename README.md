@@ -43,6 +43,8 @@ and validating, without retraining, on the independent 2019 crisis.
 │   ├── run_window_sensitivity.py  Pipeline with 10-, 20- and 30-day z-score windows
 │   ├── make_revision_figures.py   Figures 3, 5, 6, 7 and supplementary figures (from pipeline outputs)
 │   └── diagnostics/            Optional diagnostic and threshold-sweep scripts
+├── indicators/
+│   └── calcular_parametros_completos_SSAM.m  MATLAB function that computes SE, K, FI and SSAM per 60-s window
 ├── figures/
 │   ├── plot_fig2_split_rev.py  Figure 2 (raw and normalized entropy, 30-day window)
 │   └── legacy_v1/              v1.0.0 figure scripts (kept for reference; do not use for v2)

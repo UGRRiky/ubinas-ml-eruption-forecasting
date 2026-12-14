@@ -18,6 +18,11 @@
   figure scripts compute the window from the sampling interval (30 days).
   The model was never affected.
 
+### Added
+- `indicators/calcular_parametros_completos_SSAM.m`: the MATLAB function that
+  computes Shannon entropy, kurtosis, frequency index and SSAM in each 60-s
+  window (Section 3.2 of the revised manuscript; Reviewer 3, comment 7).
+
 ### Changed
 - **Decision thresholds without eruptive labels.** Two configurations:
   A, calibrated on the 2023 quiescence with out-of-fold LOSO probabilities
