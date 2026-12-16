@@ -52,7 +52,7 @@ and validating, without retraining, on the independent 2019 crisis.
 │   └── compare_v1_v2.ipynb     Side-by-side comparison of v1.0.0 and v2.0.0 outputs
 ├── catalogs/
 │   ├── ubinas_catalog_2019.csv     9 episodes (3 explosions, 6 emissions)
-│   └── ubinas_catalog_2023.csv     76 episodes (17 explosions, 59 emissions)
+│   └── ubinas_catalog_2023.csv     80 episodes (18 explosions, 62 emissions)
 ├── supplementary/
 │   └── Figure_S3_threshold_sweep.png
 └── data/                       (INPUT DATA — see Section 3)

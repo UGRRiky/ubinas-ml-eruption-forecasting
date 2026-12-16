@@ -24,6 +24,11 @@
   window (Section 3.2 of the revised manuscript; Reviewer 3, comment 7).
 
 ### Changed
+- **2023 catalog.** Re-checked against the photographic record: three emissions
+  (1 and 10 August, 11 December) and the explosion of 2 August 02:14 UTC
+  (column 3.3 km, NW) were added. The catalog now has 80 episodes
+  (18 explosions, 62 emissions). The explosion had been left out because UBI1
+  has no data at that time; the pipeline already excludes those minutes at UBI1.
 - **Decision thresholds without eruptive labels.** Two configurations:
   A, calibrated on the 2023 quiescence with out-of-fold LOSO probabilities
   (th_op = 0.39, th_unrest = 0.936); B, recalibrated on the quiescent record
@@ -39,7 +44,7 @@
 
 ### Added
 - `pipeline/reviewer_analyses.py` (Stage 8): thresholds calibrated only on
-  2023, out-of-fold metrics for 2023, anticipation of the 76 episodes of 2023,
+  2023, out-of-fold metrics for 2023, anticipation of the 80 episodes of 2023,
   per-episode alert table for 2019 (activation, deactivation, lead time,
   fresh / started during the previous episode / inherited), AUC by
   sub-problem, excluded episodes of the explosion/emission classifier and the

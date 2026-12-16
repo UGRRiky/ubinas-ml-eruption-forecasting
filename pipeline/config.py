@@ -35,7 +35,7 @@ STATIONS_2023 = [
 ]
 UB4_EXT_FILE = BASE_DATA / "Parametros_7params_UB4_BHZ_20180814_to_20191231_wd.csv"
 
-# Catálogo de eventos 2023 (76 episodios) — se carga desde CSV en vez de
+# Catálogo de eventos 2023 (80 episodios) — se carga desde CSV en vez de
 # hardcodearse. Columnas: inicio;fin;Duracion_horas;tipo_evento;altura_col;disp
 CATALOG_2023_FILE = BASE_DATA / "Ubinas_Periodos_Clasificados_2023_final__4.csv"
 # v2: si no está en data/, se usa el catálogo incluido en el repositorio

@@ -9,7 +9,7 @@ guarda loso_oof_2023.parquet).
 Salidas en intermediate/reviewer/:
   R1_thresholds_2023.json        umbrales calibrados SOLO con 2023 (out-of-fold)
   R2_2023_oof_metrics.json       matrices de confusión y métricas por clase 2023
-  R3_2023_episode_anticipation.csv   anticipación de los 76 episodios 2023 por estación
+  R3_2023_episode_anticipation.csv   anticipación de los 80 episodios 2023 por estación
   R4_2019_alert_intervals_<cfg>.csv  intervalos de alerta (activación/desactivación)
   R5_2019_episode_table_<cfg>.csv    por episodio: inicio, alerta asociada, lead, estado
   R6_preeruptive_auc.json        AUC Pre-eruptivo vs No-Alerta (sin minutos eruptivos)
